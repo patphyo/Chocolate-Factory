@@ -1,4 +1,6 @@
-:root { color-scheme: only light; }
+:root {
+  color-scheme: only light;
+}
 * {
   box-sizing: border-box;
 }
@@ -506,4 +508,108 @@ dialog .primary {
   }
 }
 
-@media(max-width:420px){.brand{font-size:16px} .brand .logo{display:none} dialog{padding:22px}}
+@media (max-width: 420px) {
+  .brand {
+    font-size: 16px;
+  }
+  .brand .logo {
+    display: none;
+  }
+  dialog {
+    padding: 22px;
+  }
+}
+#editors {
+  display: flex;
+  margin: 14px 0 0;
+  border: 1px solid var(--line);
+  background: #f6ede8;
+}
+#editors button {
+  flex: 1;
+  font-weight: 600;
+}
+#editors button[aria-pressed="true"],
+#grid button[aria-pressed="true"] {
+  background: var(--berry);
+  color: white;
+}
+#grid {
+  position: relative;
+  margin: 16px auto;
+}
+#grid button {
+  position: absolute;
+  padding: 0;
+  border-radius: 50%;
+  background: #f4e5dc;
+}
+#grid button:hover {
+  outline: 2px solid var(--berry);
+}
+#candyPane small {
+  display: block;
+  color: var(--muted);
+  margin-top: 12px;
+}
+#candyPane select {
+  width: 162px;
+}
+#candyPane .colours,
+#candyPane .upload,
+#applyAll {
+  margin-top: 16px;
+}
+#extent {
+  width: 100%;
+  accent-color: var(--berry);
+}
+#applyAll,
+#downloadCandy {
+  width: 100%;
+  justify-content: center;
+}
+#candyName {
+  overflow-wrap: anywhere;
+}
+dialog .primary {
+  position: sticky;
+  bottom: 0;
+}
+@media (max-width: 550px) {
+  #views button {
+    padding: 8px 5px;
+  }
+  .top {
+    left: 8px;
+    right: 8px;
+  }
+  #grid {
+    max-width: 100%;
+  }
+}
+
+.turn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 7px;
+}
+.turn input {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--berry);
+}
+.turn button {
+  background: #f5e8e3;
+  color: var(--ink);
+  padding: 7px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.turn button:hover {
+  background: #ffd7df;
+}
+.angle output {
+  font-variant-numeric: tabular-nums;
+}

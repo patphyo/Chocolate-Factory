@@ -46,6 +46,196 @@ const icons = {
   FileUp,
 };
 const $ = (id) => document.getElementById(id);
+import catalog from "./recipes.json";
+const presets = [
+  ["Square", "Daisy", "#512318", "#5bcddd"],
+  ["Oval", "Stripes", "#622819", "#fff0c7"],
+  ["Heart", "Zigzag", "#ab4829", "#ffd09a"],
+  ["Swirl", "Hazelnut", "#85432b", "#ffd297"],
+  ["Round", "Sugar", "#4d2018", "#ff829f"],
+  ["Round", "Ribbon", "#70321a", "#ffba61"],
+];
+function assortment() {
+  return Array.from({ length: 24 }, (_, i) => {
+    const [base, top, cocoa, icing] = presets[i % 6];
+    return { base, top, cocoa, icing, percent: 100 };
+  });
+}
+let recipes = assortment(),
+  slot = 0,
+  uid = 0,
+  editing = false;
+const current = () => recipes[slot];
+const keyOf = (r) =>
+  [
+    r.base,
+    r.top,
+    r.top === "SVG" ? r.id + "-" + (r.angle || 0) + "deg" : 0,
+    r.top === "Plain" ? 0 : r.percent,
+  ].join("-");
+const cache = new Map();
+for (const name of Object.keys(catalog).slice(0, 10))
+  $("baseShape").add(new Option(name, name));
+for (const name of ["Plain", ...Object.keys(catalog).slice(10), "SVG"])
+  $("topping").add(new Option(name === "SVG" ? "Custom SVG" : name, name));
+function rotation(id, read, apply) {
+  $(id).oninput = (e) => apply(+e.target.value);
+  $(id + "Left").onclick = () => apply((read() + 270) % 360);
+  $(id + "Right").onclick = () => apply((read() + 90) % 360);
+  $(id + "Zero").onclick = () => apply(0);
+}
+rotation(
+  "capTurn",
+  () => current().angle || 0,
+  (angle) => change({ angle }),
+);
+rotation(
+  "lidTurn",
+  () => state.angle || 0,
+  (angle) => {
+    state.angle = angle;
+    state.view = "Lid";
+    generate();
+  },
+);
+function syncAngle(id, visible, angle = 0) {
+  $(id + "Row").hidden = !visible;
+  $(id).value = angle;
+  $(id + "Value").textContent = angle + "°";
+}
+function panel() {
+  slot = Math.min(slot, state.count - 1);
+  const r = current();
+  $("editCandy").setAttribute("aria-pressed", editing);
+  $("editBox").setAttribute("aria-pressed", !editing);
+  $("boxPane").hidden = editing;
+  $("candyPane").hidden = !editing;
+  document.querySelector("h1").textContent = editing
+    ? "Chocolates"
+    : "Design your box";
+  $("slot").replaceChildren(
+    ...recipes
+      .slice(0, state.count)
+      .map((v, i) => new Option(i + 1 + " / " + state.count, i)),
+  );
+  $("slot").value = slot;
+  $("baseShape").value = r.base;
+  $("topping").value = r.top;
+  $("candyUpload").hidden = r.top !== "SVG";
+  syncAngle("capTurn", r.top === "SVG" && r.svg, r.angle);
+  syncAngle("lidTurn", state.design === "SVG" && state.svg, state.angle);
+  $("candyName").textContent = r.filename || "Choose topping SVG";
+  $("topSize").hidden = $("swap").hidden = r.top === "Plain";
+  $("extent").value = r.percent;
+  $("extentLabel").textContent = r.percent + "%";
+  $("cocoa").value = r.cocoa;
+  $("icing").value = r.icing;
+  $("icing").parentElement.hidden = r.top === "Plain";
+  $("downloadCandy").disabled =
+    !data || data.pieces[slot] !== cache.get(keyOf(r)) || !data.pieces[slot];
+  const grid = $("grid");
+  grid.replaceChildren();
+  if (!data || data.pts.length !== state.count) return;
+  const max = (axis) => Math.max(...data.pts.map((pt) => pt[axis])),
+    min = (axis) => Math.min(...data.pts.map((pt) => pt[axis]));
+  const w = max(0) - min(0),
+    h = max(1) - min(1),
+    pitch = state.wrapper ? 37 : 30.6;
+  const unit = Math.min(40, 290 / (w / pitch + 1), 260 / (h / pitch + 1));
+  grid.style.width = (w / pitch + 1) * unit + "px";
+  grid.style.height = (h / pitch + 1) * unit + "px";
+  data.pts.forEach(([x, y], i) => {
+    let b = document.createElement("button");
+    b.textContent = i + 1;
+    b.title = recipes[i].base + " / " + recipes[i].top;
+    b.setAttribute("aria-pressed", slot === i);
+    Object.assign(b.style, {
+      left: ((x - min(0)) / pitch) * unit + "px",
+      top: ((max(1) - y) / pitch) * unit + "px",
+      width: unit - 3 + "px",
+      height: unit - 3 + "px",
+      fontSize: Math.min(13, unit * 0.39) + "px",
+    });
+    b.onclick = () => pick(i);
+    grid.append(b);
+  });
+}
+function pick(i) {
+  slot = i;
+  state.view = "Piece";
+  show();
+}
+$("slot").onchange = (e) => pick(+e.target.value);
+$("editCandy").onclick = () => {
+  editing = true;
+  pick(slot);
+};
+$("editBox").onclick = () => {
+  editing = false;
+  state.view = "Set";
+  show();
+};
+function change(obj) {
+  recipes[slot] = { ...current(), ...obj };
+  state.view = "Piece";
+  state.caps = true;
+  generate();
+}
+$("baseShape").onchange = (e) => change({ base: e.target.value });
+$("topping").onchange = (e) => change({ top: e.target.value, percent: 100 });
+$("extent").oninput = (e) => change({ percent: +e.target.value });
+for (let key of ["cocoa", "icing"])
+  $(key).oninput = (e) => {
+    recipes[slot] = { ...current(), [key]: e.target.value };
+    show(false);
+  };
+$("applyAll").onclick = () => {
+  let r = current();
+  for (let i = 0; i < state.count; i++) recipes[i] = { ...r };
+  state.view = "Box";
+  state.caps = true;
+  generate();
+};
+$("candyFile").onchange = async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  e.target.value = "";
+  const target = slot;
+  try {
+    const svg = await loadSvg(file);
+    slot = target;
+    change({
+      svg,
+      angle: 0,
+      id: ++uid,
+      filename: file.name,
+      percent: 90,
+      top: "SVG",
+    });
+  } catch (e) {
+    error(e.message);
+  }
+};
+$("downloadCandy").onclick = () =>
+  save(
+    "Chocolate-" + (slot + 1) + "-" + keyOf(current()) + ".stl",
+    stl(data.pieces[slot]),
+  );
+function describe() {
+  if (!data) return;
+  $("measure").textContent =
+    state.view === "Piece"
+      ? "Slot " + (slot + 1) + " / " + current().base + " + " + current().top
+      : state.count +
+        " slots · " +
+        (state.wrapper ? "Paper wrappers" : "Compact");
+  $("dimensions").textContent =
+    state.view === "Piece"
+      ? "MX keycap · " +
+        (current().top === "Plain" ? "Plain base" : "Topping starts at 10 mm")
+      : "Box " + dimensions(data.boxSize) + " / Lid " + dimensions(data.size);
+}
+
 const defaults = {
   shape: "Rectangle",
   count: 6,
@@ -82,6 +272,8 @@ function choose(id, options, key, fn) {
   }
 }
 function update() {
+  panel();
+  describe();
   for (const [id, key] of [
     ["shapes", "shape"],
     ["views", "view"],
@@ -109,7 +301,7 @@ function update() {
   $("percent").textContent = state.scale + "%";
   $("scale").value = state.scale;
   $("depth").hidden = state.design === "Plain";
-  $("showCaps").hidden = ["Lid", "Closed"].includes(state.view);
+  $("showCaps").hidden = ["Lid", "Closed", "Piece"].includes(state.view);
   $("showCaps").innerHTML = button(
     "Chocolates",
     state.caps ? "eye" : "eye-off",
@@ -121,11 +313,11 @@ function update() {
 }
 function show(reset = true) {
   update();
-  if (data) preview(data, state, reset);
+  if (data) preview(data, { ...state, recipes, slot }, reset);
 }
 function error(text) {
   $("message").textContent = text;
-  $("download").disabled = true;
+  $("downloadCandy").disabled = $("download").disabled = true;
 }
 function dimensions(v) {
   return v.map((x) => x.toFixed(1)).join(" x ") + " mm";
@@ -134,8 +326,18 @@ function generate() {
   update();
   clearTimeout(timer);
   worker?.terminate();
-  $("download").disabled = true;
+  $("downloadCandy").disabled = $("download").disabled = true;
+  slot = Math.min(slot, state.count - 1);
+  const active = recipes.slice(0, state.count);
+  const missing = active.findIndex((r) => r.top === "SVG" && !r.svg);
   const waiting = state.design === "SVG" && !state.svg;
+  const make = {};
+  const keys = active.map((r) => {
+    if (r.top === "SVG" && !r.svg) r = { ...r, top: "Plain" };
+    const key = keyOf(r);
+    if (!cache.has(key)) make[key] = r;
+    return key;
+  });
   $("message").textContent = "Building model…";
   timer = setTimeout(() => {
     worker = new Worker(workerUrl);
@@ -143,6 +345,10 @@ function generate() {
     worker.onmessage = ({ data: output }) => {
       worker.terminate();
       if (output.error) return error(output.error);
+      for (const [k, v] of Object.entries(output.made)) cache.set(k, v);
+      output.pieces = keys.map((k) => cache.get(k));
+      for (const k of cache.keys())
+        if (cache.size > 40 && !keys.includes(k)) cache.delete(k);
       data = output;
       $("measure").textContent =
         state.count +
@@ -155,10 +361,17 @@ function generate() {
       $("message").textContent = waiting
         ? "Choose an SVG to engrave the lid."
         : "";
-      $("download").disabled = waiting;
+      if (missing >= 0)
+        $("message").textContent =
+          "Choose a topping SVG for slot " + (missing + 1) + ".";
+      $("download").disabled = waiting || missing >= 0;
       show();
     };
-    worker.postMessage({ ...state, design: waiting ? "Plain" : state.design });
+    worker.postMessage({
+      ...state,
+      make,
+      design: waiting ? "Plain" : state.design,
+    });
   }, 100);
 }
 choose(
@@ -186,7 +399,15 @@ choose(
     generate();
   },
 );
-choose("views", [["Set"], ["Box"], ["Lid"], ["Closed"]], "view", () => show());
+choose(
+  "views",
+  [["Set"], ["Box"], ["Lid"], ["Closed"], ["Piece"]],
+  "view",
+  () => {
+    if (state.view === "Piece") editing = true;
+    show();
+  },
+);
 $("wrapped").onclick = () => {
   state.wrapper = true;
   generate();
@@ -216,6 +437,9 @@ $("scale").oninput = (e) => {
 };
 $("reset").onclick = () => {
   state = { ...defaults };
+  recipes = assortment();
+  slot = 0;
+  editing = false;
   $("upload").value = "";
   generate();
 };
@@ -229,7 +453,7 @@ $("showCaps").onclick = () => {
 for (const key of ["boxColour", "lidColour", "artColour"])
   $(key).oninput = (e) => {
     state[key] = e.target.value;
-    if (data) preview(data, state, false);
+    if (data) preview(data, { ...state, recipes, slot }, false);
   };
 async function loadSvg(file) {
   if (file.size > 2000000) throw Error("Choose an SVG under 2 MB.");
@@ -308,6 +532,7 @@ $("upload").onchange = async (e) => {
   e.target.value = "";
   try {
     state.svg = await loadSvg(file);
+    state.angle = 0;
     state.fileName = file.name;
     state.view = "Lid";
     generate();
@@ -375,13 +600,27 @@ $("download").onclick = () => {
   ];
   if (data.liner) files.push(["Wrapper", data.liner]);
   $("body").innerHTML =
-    "<h2>Download parts</h2><p>STL files in millimetres. The lid is face down for printing. Preview colours and chocolate tops are excluded.</p>";
+    "<h2>Download parts</h2><p>STL files in millimetres. The lid is face down for printing. Colours are preview only. Print one chocolate per slot.</p>";
   $("body").innerHTML +=
     "<p>Box " +
     dimensions(data.boxSize) +
     "<br>Lid " +
     dimensions(data.size) +
     "<br>Check both against your print bed.</p>";
+  const groups = new Map();
+  recipes.slice(0, state.count).forEach((r, i) => {
+    let key = keyOf(r);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(i);
+  });
+  const notes = [];
+  for (const [k, ids] of groups) {
+    let r = recipes[ids[0]],
+      label =
+        "C" + (ids[0] + 1) + "-" + r.base + "-" + r.top + "-x" + ids.length;
+    files.push([label, data.pieces[ids[0]]]);
+    notes.push(label + " for slots " + ids.map((i) => i + 1).join(", "));
+  }
   for (let [name, geometry] of files) {
     const btn = document.createElement("button");
     btn.className = "file";
@@ -407,7 +646,8 @@ $("download").onclick = () => {
         (state.wrapper
           ? "Print " + state.count + " copies of the wrapper."
           : "Switch mounts are built into the box.") +
-        " Use matching chocolate keycaps. Print at 100% scale in mm. Lid artwork faces the bed.",
+        " Change filament above 10 mm for raised toppings.  Print at 100% scale in mm. Lid artwork faces the bed.\n" +
+        notes.join("\n"),
     );
     save(prefix + ".zip", zipSync(items, { level: 3 }));
   };
@@ -416,7 +656,7 @@ $("download").onclick = () => {
 };
 $("help").onclick = () => {
   $("body").innerHTML =
-    "<h2>Print guide</h2><p>Choose 1–24 slots. Check the box and lid dimensions against your printer’s bed before slicing.</p><ul><li><b>Paper wrappers</b> use one separate liner per switch. Print the wrapper STL once for each slot.</li><li><b>Compact</b> mounts MX switches directly in the base.</li><li>Both styles need one MX switch per chocolate. Trim or fold the metal pins before fitting.</li><li>Print the box upright and the lid face down at 100% scale in millimetres. Test the fit with your filament first.</li><li>Use simple filled SVG artwork with a transparent background. The preview shows the outside of the lid. The STL includes 0.05 mm outlines and is flipped for printing. Check small details and use the slicer paint tool for colour.</li><li>Chocolates are shown for scale. Use your existing chocolate keycaps.</li></ul>";
+    "<h2>Print guide</h2><p>Choose 1–24 slots. Check the box and lid dimensions against your printer’s bed before slicing.</p><ul><li><b>Paper wrappers</b> use one separate liner per switch. Print the wrapper STL once for each slot.</li><li><b>Compact</b> mounts MX switches directly in the base.</li><li>Both styles need one MX switch per chocolate. Trim or fold the metal pins before fitting.</li><li>Print the box upright and the lid face down at 100% scale in millimetres. Test the fit with your filament first.</li><li>Use simple filled SVG artwork with a transparent background. The preview shows the outside of the lid. The STL includes 0.05 mm outlines and is flipped for printing. Check small details and use the slicer paint tool for colour.</li><li>Choose Chocolates to edit each slot. Custom SVG toppings are raised 0.6 mm. Use bold filled paths. Change filament above 10 mm. The ZIP groups matching shapes and lists quantities and slots in Print notes.</li></ul>";
   dialog.showModal();
 };
 generate();

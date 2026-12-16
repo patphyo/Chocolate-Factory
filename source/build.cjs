@@ -4,6 +4,7 @@ const read = (f) => fs.readFileSync(f, "utf8").replace(/^\uFEFF/, "");
 const bundle = (f, define = {}) =>
   esbuild.buildSync({
     entryPoints: [f],
+    target: "es2020",
     bundle: true,
     format: "iife",
     platform: "browser",

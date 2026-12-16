@@ -1,7 +1,7 @@
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
-import candy from "./caps.bin";
+
 const canvas = document.querySelector("#model"),
   stage = canvas.parentElement;
 const renderer = new T.WebGLRenderer({
@@ -43,42 +43,6 @@ scene.add(group);
 function mat(color) {
   return new T.MeshStandardMaterial({ color, roughness: 0.54 });
 }
-const palette = [
-  ["#572317", "#39a8c3", "#f5b528"],
-  ["#62301d", "#fff0c8"],
-  ["#a04b29", "#f7b18a"],
-  ["#814328", "#f9c477"],
-  ["#4c1b11", "#ff7b9c"],
-  ["#693020", "#f8a442"],
-];
-function geometries() {
-  const data = new DataView(candy.buffer, candy.byteOffset, candy.byteLength);
-  let offset = 0;
-  return palette.map((colors) => {
-    const nv = data.getUint32(offset, true),
-      nt = data.getUint32(offset + 4, true);
-    offset += 8;
-    const coords = new Float32Array(nv * 3);
-    for (let i = 0; i < coords.length; i++, offset += 2)
-      coords[i] = data.getInt16(offset, true) / 100;
-    const indices = colors.map(() => []);
-    for (let i = 0; i < nt; i++, offset += 8) {
-      const a = indices[data.getUint16(offset + 6, true)] || indices[0];
-      for (let j = 0; j < 3; j++) a.push(data.getUint16(offset + j * 2, true));
-    }
-    const g = new T.BufferGeometry();
-    g.setAttribute("position", new T.BufferAttribute(coords, 3));
-    g.setIndex(indices.flat());
-    let start = 0;
-    indices.forEach((a, i) => {
-      g.addGroup(start, a.length, i);
-      start += a.length;
-    });
-    g.computeVertexNormals();
-    return [g, colors.map(mat)];
-  });
-}
-const caps = geometries();
 function geo(m) {
   const g = new T.BufferGeometry();
   g.setAttribute("position", new T.BufferAttribute(m.positions, 3));
@@ -144,27 +108,38 @@ export function preview(data, state, reset = true) {
   const gap = 12;
   const bx = wide ? -(w + gap) / 2 : 0,
     by = both && !wide ? -(h + gap) / 2 : 0;
-  if (!onlyLid) {
+  function chocolate(i, x, y, z) {
+    const piece = data.pieces[i];
+    if (!piece) return;
+    const r = state.recipes[i],
+      g = geo(piece),
+      a = g.attributes.position.array;
+    const colors = [new T.Color(r.cocoa), new T.Color(r.icing)];
+    const c = new Float32Array(a.length);
+    for (let j = 0; j < a.length; j += 9) {
+      const col =
+        colors[Math.max(a[j + 2], a[j + 5], a[j + 8]) > 10.0001 ? 1 : 0];
+      for (let t = 0; t < 9; t += 3) col.toArray(c, j + t);
+    }
+    g.setAttribute("color", new T.BufferAttribute(c, 3));
+    const m = mat("#ffffff");
+    m.vertexColors = true;
+    add(g, m, x, y, z);
+  }
+  if (state.view === "Piece") {
+    chocolate(Math.min(state.slot, data.pieces.length - 1), 0, 0, 0);
+  } else if (!onlyLid) {
     add(geo(data.base), mat(state.boxColour), bx - cx, by - cy);
     const wrapper = data.liner ? geo(data.liner) : null;
     const cocoa = mat("#50291e");
     data.pts.forEach(([x, y], i) => {
       if (wrapper) add(wrapper, cocoa, x + bx - cx, y + by - cy, 1.8);
       if (state.caps && !closed) {
-        const [geometry, materials] = caps[i % caps.length];
-        const o = add(
-          geometry,
-          materials,
-          x + bx - cx,
-          y + by - cy,
-          data.liner ? 16 : 15.9,
-        );
-        o.userData.cap = true;
-        if (i % 6 === 1) o.rotation.z = 0.6;
+        chocolate(i, x + bx - cx, y + by - cy, data.liner ? 16 : 15.9);
       }
     });
   }
-  if (state.view !== "Box") {
+  if (state.view !== "Box" && state.view !== "Piece") {
     const x = -bx - cx,
       y = -by - cy,
       z = closed ? 29.8 : 17.8;

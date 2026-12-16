@@ -256,7 +256,19 @@ function art(config, bounds, outline, C) {
     ),
     "EvenOdd",
   ).simplify(0.055);
-  const fitted = shape.intersect(safe);
+  const turned = shape.rotate(-(config.angle || 0));
+  if (config.topping) return turned;
+  let fitted = turned;
+  if (!turned.subtract(safe).isEmpty()) {
+    let low = 0,
+      high = 1;
+    for (let i = 0; i < 14; i++) {
+      const m = (low + high) / 2;
+      if (turned.scale([m, m]).subtract(safe).isEmpty()) low = m;
+      else high = m;
+    }
+    fitted = turned.scale([low, low]);
+  }
   if (fitted.isEmpty())
     throw Error("Design falls outside the lid. Reduce the size.");
   return fitted;
@@ -276,6 +288,47 @@ function pack(o) {
   const m = o.getMesh();
   return { positions: m.vertProperties.slice(), indices: m.triVerts.slice() };
 }
+import ingredients from "./recipes.bin";
+import catalog from "./recipes.json";
+function makeCandy(r, M, Mesh, C) {
+  function model(name) {
+    const [off, len] = catalog[name];
+    return new M(new Mesh(binary(ingredients.subarray(off, off + len))));
+  }
+  const base = model(r.base);
+  if (r.top === "Plain") return pack(base);
+  const area = base.slice(9.999).offset(-0.09);
+  let top;
+  if (r.top === "SVG") {
+    const shape = art(
+      { design: "SVG", svg: r.svg, angle: r.angle, topping: true, scale: 100 },
+      [27, 27],
+      () => [
+        [-11, -11],
+        [11, -11],
+        [11, 11],
+        [-11, 11],
+      ],
+      C,
+    );
+    top = shape.extrude(0.65).translate([0, 0, 9.95]);
+  } else top = model(r.top);
+  const foot = top.slice(9.98);
+  let lo = 0,
+    hi = r.top === "SVG" ? 1.6 : 1;
+  for (let i = 0; i < 10; i++) {
+    const mid = (lo + hi) / 2;
+    if (foot.scale([mid, mid]).subtract(area).isEmpty()) lo = mid;
+    else hi = mid;
+  }
+  if (lo < 0.15) throw Error("This topping needs a larger flat area.");
+  const scale = (lo * r.percent) / 100;
+  const combined = base.add(top.scale([scale, scale, 1])).simplify(0.0005);
+  if (combined.decompose().length !== 1)
+    throw Error("Loose topping. Try another combination.");
+  return pack(combined);
+}
+
 self.onmessage = async ({ data: c }) => {
   try {
     const { Manifold: M, Mesh, CrossSection: C } = await ready;
@@ -326,7 +379,11 @@ self.onmessage = async ({ data: c }) => {
       ink = pack(regions.extrude(0.02));
     }
     const bb = base.boundingBox();
+    const made = {};
+    for (const [key, recipe] of Object.entries(c.make))
+      made[key] = makeCandy(recipe, M, Mesh, C);
     self.postMessage({
+      made,
       base: pack(base),
       lid: pack(lid.mirror([0, 1, 0])),
       liner: c.wrapper ? pack(new M(new Mesh(binary(linerData)))) : null,
