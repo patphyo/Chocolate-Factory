@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chocolate Factory · Chocolate clicker boxes</title>
+<style>/*STYLE*/</style></head>
+<body>
+<header><div class="brand"><span class="logo"><i data-lucide="candy"></i></span>Chocolate Factory</div><span class="tag">Chocolate clicker box designer</span>
+<button id="help" aria-label="Print guide"><i data-lucide="book-open"></i><span>Print guide</span></button>
+<button class="primary" id="download" disabled><i data-lucide="download"></i> Download <span>STLs</span></button></header>
+<main>
+<aside>
+<div class="head"><h1>Design your box</h1><button id="reset" title="Reset design"><i data-lucide="rotate-ccw"></i> Reset</button></div>
+<section><h2>Box shape</h2><div id="shapes" class="shapes"></div>
+<div class="row"><label for="count">Chocolate slots</label><div class="step"><button id="minus" aria-label="Remove slot">−</button><input id="count" type="number" min="1" max="24" value="6"><button id="plus" aria-label="Add slot">+</button></div></div>
+<div class="row" id="columnRow"><label for="cols">Columns</label><select id="cols"></select></div></section>
+<section><h2>Switch mount</h2>
+<button class="option" id="wrapped"><i data-lucide="cup-soda"></i><span>Paper wrappers<small>Removable fluted liners · 37 mm pitch</small></span><b></b></button>
+<button class="option" id="compact"><i data-lucide="grid-2x2"></i><span>Compact<small>Switches in the box · 30.6 mm pitch</small></span><b></b></button></section>
+<section><h2>Lid design</h2><div id="patterns" class="modes"></div>
+<div id="uploadPane" hidden><label class="upload" for="upload"><i data-lucide="upload"></i><span id="filename">Choose SVG file</span></label><input id="upload" type="file" accept=".svg,image/svg+xml" hidden>
+<div id="resize" hidden><div class="row"><label for="scale">Artwork size</label><output id="percent"></output></div><input type="range" id="scale" min="10" max="100" value="76"></div></div>
+<p id="depth">Recessed outlines · 0.05 mm deep</p></section>
+<section class="palette"><h2>Preview colours</h2><div class="colours"><label><input type="color" id="boxColour" value="#b62e50">Box</label><label><input type="color" id="lidColour" value="#ffd4d9">Lid</label><label><input type="color" id="artColour" value="#c32146">Pattern</label></div></section>
+</aside>
+<article>
+<div class="top"><div class="modes" id="views"></div><button id="fit" title="Reset view" aria-label="Reset view"><i data-lucide="scan"></i></button></div>
+<div id="stage"><canvas id="model" aria-label="3D box preview"></canvas></div>
+<div class="tools"><button id="showCaps"><i data-lucide="eye"></i> Chocolates</button><div class="zoom"><button id="zoomOut" aria-label="Zoom out">−</button><button id="zoomIn" aria-label="Zoom in">+</button></div></div>
+<div id="message" role="status"></div>
+<div class="foot"><div><strong id="measure">Building model…</strong><small id="dimensions"></small></div><span class="hint"><i data-lucide="move-3d"></i>Drag to rotate · Scroll to zoom</span></div>
+</article></main>
+<dialog id="modal"><button class="close" aria-label="Close"><i data-lucide="x"></i></button><div id="body"></div></dialog>
+<script>/*CODE*/</script></body></html>
