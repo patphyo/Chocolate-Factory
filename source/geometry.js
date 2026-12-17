@@ -199,6 +199,10 @@ function heart(x, y, r, rot) {
   });
 }
 function art(config, bounds, outline, C) {
+  if (config.design === "Custom") {
+    const parts = config.layers.map((l) => art(l, bounds, outline, C));
+    return C.union(parts).simplify(0.012);
+  }
   const [w, h] = bounds;
   let seed = 238;
   const rand = () => {
@@ -271,6 +275,25 @@ function art(config, bounds, outline, C) {
   }
   if (fitted.isEmpty())
     throw Error("Design falls outside the lid. Reduce the size.");
+  // Move along each axis within the available outline.
+  for (const [axis, value] of [
+    [0, config.x],
+    [1, config.y],
+  ]) {
+    if (!value) continue;
+    let lo = 0,
+      hi = bounds[axis];
+    const move = (v) =>
+      fitted.translate(
+        axis === 0 ? [Math.sign(value) * v, 0] : [0, Math.sign(value) * v],
+      );
+    for (let i = 0; i < 13; i++) {
+      const mid = (lo + hi) / 2;
+      if (move(mid).subtract(safe).isEmpty()) lo = mid;
+      else hi = mid;
+    }
+    fitted = move((lo * Math.abs(value)) / 100);
+  }
   return fitted;
 }
 let outlineCache;

@@ -6,10 +6,16 @@ Open index.html in a current browser with WebGL 2 and WebAssembly enabled. All g
 
 1. Choose a shape and 1 to 24 chocolates. For a 3 by 5 layout, choose Rectangle, 15 slots and 5 columns. Incomplete rows are centred. Some shapes leave extra space.
 2. Choose paper wrappers (37 mm centres, one removable printed liner per switch) or Compact (30.6 mm centres, switch sockets built into the box).
-3. Choose Hearts, Plain or SVG. For best results use a simple filled silhouette on a transparent background under 2 MB. Convert text to paths. Artwork is traced at 1000 pixels on the longest side, simplified, centred and fitted within the lid margin. Reduce the scale if edges disappear. Inspect the preview before printing.
+3. Choose Hearts, Plain or Custom. For best results use a simple filled silhouette on a transparent background under 2 MB. Convert text to paths. Artwork is traced at 1000 pixels on the longest side, simplified, centred and fitted within the lid margin. Reduce the scale if edges disappear. Inspect the preview before printing.
 4. Drag to rotate, scroll to zoom and use the Chocolates toggle to inspect the seats. Check both parts against your print bed.
 5. Download individual binary STLs or a ZIP. Print one box and lid and, in wrapper mode, one copy of the wrapper per slot. Keep millimetres and 100% scale. The lid prints exterior down. Artwork outlines are approximately 0.38 mm wide and 0.05 mm deep. STL files contain geometry only. Paint in your slicer and check the first layer, since shallow outlines may disappear in slicing.
 6. Print a chocolate keycap for each slot and use one MX switch per slot. Trim or fold the metal pins before fitting. Test a small set with your filament and switch before printing larger boxes. Fit and switch travel have not been physically verified.
+
+## Custom lid artwork
+
+In Box & lid, choose Custom. Add several SVGs at once or add text one line at a time. Select a layer to change size, rotation and horizontal or vertical placement. Duplicate makes a separate copy. Centre resets position. Movement is measured as a percentage of available space. Overlapping designs merge before the 0.05 mm outline is engraved.
+
+Choose from 92 embedded Latin fonts or load a TTF, OTF, WOFF or WOFF2 file locally. Letters outside the embedded Latin set may use your device's fallback fonts. Check the preview and use a local font for other scripts. Choose bold lettering for small lids. Artwork and fonts stay in the current tab.
 
 ## Design chocolates
 

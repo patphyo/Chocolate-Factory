@@ -613,3 +613,97 @@ dialog .primary {
 .angle output {
   font-variant-numeric: tabular-nums;
 }
+
+#uploadPane {
+  margin-top: 14px;
+}
+.layerBar {
+  display: flex;
+  gap: 6px;
+  margin: 12px 0;
+}
+.layerBar button,
+.layerBar label,
+#layerList button {
+  flex: 1;
+  border-radius: 9px;
+  padding: 9px 6px;
+  font:
+    600 13px "Segoe UI",
+    sans-serif;
+  border: 1px solid var(--line);
+  text-align: center;
+  cursor: pointer;
+  background: white;
+}
+.layerBar label,
+.layerBar #addText {
+  background: #fae9ed;
+  color: #931c42;
+}
+#layerList {
+  display: grid;
+  gap: 5px;
+  max-height: 154px;
+  overflow: auto;
+  grid-template-columns: minmax(0, 1fr);
+  margin-bottom: 12px;
+}
+#layerList button {
+  display: block;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  padding-left: 10px;
+}
+#layerList button[aria-pressed="true"] {
+  background: #fff4f5;
+  border-color: var(--berry);
+  color: var(--berry);
+}
+#resize input[type="range"] {
+  accent-color: var(--berry);
+  width: 100%;
+  margin: 7px 0 0;
+}
+#resize .row {
+  margin-top: 10px;
+}
+#resize .turn input {
+  margin: 0;
+}
+#resize small {
+  color: var(--muted);
+}
+#words input[type="text"] {
+  width: 100%;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  margin-top: 6px;
+  padding: 10px;
+  font-size: 23px;
+}
+#typeface {
+  width: 77%;
+  text-overflow: ellipsis;
+}
+.fontImport {
+  display: inline-block;
+  font-size: 13px;
+  color: var(--berry);
+  margin-top: 10px;
+  cursor: pointer;
+}
+#deleteLayer {
+  color: var(--berry);
+}
+#words label {
+  font-weight: 600;
+}
+.layerBar button:hover,
+.layerBar label:hover,
+#layerList button:hover {
+  border-color: var(--berry);
+}

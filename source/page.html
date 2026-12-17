@@ -32,8 +32,21 @@
 <button class="option" id="wrapped"><i data-lucide="cup-soda"></i><span>Paper wrappers<small>Removable fluted liners · 37 mm pitch</small></span><b></b></button>
 <button class="option" id="compact"><i data-lucide="grid-2x2"></i><span>Compact<small>Switches in the box · 30.6 mm pitch</small></span><b></b></button></section>
 <section><h2>Lid design</h2><div id="patterns" class="modes"></div>
-<div id="uploadPane" hidden><label class="upload" for="upload"><i data-lucide="upload"></i><span id="filename">Choose SVG file</span></label><input id="upload" type="file" accept=".svg,image/svg+xml" hidden>
-<div id="resize" hidden><div class="row"><label for="scale">Artwork size</label><output id="percent"></output></div><input type="range" id="scale" min="10" max="100" value="76"><div class="angle" id="lidTurnRow" hidden><div class="row"><label for="lidTurn">SVG rotation</label><output id="lidTurnValue"></output></div><div class="turn"><button aria-label="Rotate anticlockwise 90 degrees" id="lidTurnLeft">−90°</button><input id="lidTurn" type="range" min="0" max="359" step="1"><button aria-label="Rotate clockwise 90 degrees" id="lidTurnRight">+90°</button><button id="lidTurnZero">0°</button></div></div></div></div>
+<div id="uploadPane" hidden>
+<div class="layerBar"><label for="upload" tabindex="0" role="button">+ SVGs</label><input id="upload" type="file" multiple accept=".svg,image/svg+xml" hidden><button id="addText">+ Text</button></div>
+<div id="layerList"></div>
+<div id="resize" hidden>
+<div id="words"><label for="phrase">Text</label><input id="phrase" type="text" placeholder="Type your message">
+<div class="row"><label for="typeface">Font</label><select id="typeface"></select></div>
+<label class="fontImport" for="localFont" tabindex="0" role="button">+ Load your own font</label><input id="localFont" type="file" accept=".ttf,.otf,.woff,.woff2" hidden></div>
+<div class="row"><label for="scale">Size</label><output id="percent"></output></div><input type="range" id="scale" min="3" max="100">
+<div class="angle" id="lidTurnRow" hidden><div class="row"><label for="lidTurn">Rotation</label><output id="lidTurnValue"></output></div><div class="turn"><button aria-label="Rotate anticlockwise 90 degrees" id="lidTurnLeft">−90°</button><input id="lidTurn" type="range" min="0" max="359" step="1"><button aria-label="Rotate clockwise 90 degrees" id="lidTurnRight">+90°</button><button id="lidTurnZero">0°</button></div></div>
+<div class="row"><label for="posX">Horizontal</label><output id="xLabel"></output></div><input id="posX" type="range" min="-100" max="100">
+<div class="row"><label for="posY">Vertical</label><output id="yLabel"></output></div><input id="posY" type="range" min="-100" max="100">
+<div class="layerBar"><button id="centre">Centre</button><button id="copyLayer">Duplicate</button><button id="deleteLayer">Remove</button></div>
+<small>Overlapping shapes merge. Check fine lettering in your slicer.</small>
+</div></div>
+
 <p id="depth">Recessed outlines · 0.05 mm deep</p></section>
 <section class="palette"><h2>Preview colours</h2><div class="colours"><label><input type="color" id="boxColour" value="#b62e50">Box</label><label><input type="color" id="lidColour" value="#ffd4d9">Lid</label><label><input type="color" id="artColour" value="#c32146">Pattern</label></div></section>
 </div></aside>

@@ -14,8 +14,22 @@ const bundle = (f, define = {}) =>
     define,
     external: ["node:*", "module", "fs", "path", "url"],
   }).outputFiles[0].text;
+const fontData = {},
+  fontPackages = Object.keys(require("./package.json").dependencies).filter(
+    (p) => p.startsWith("@fontsource/"),
+  );
+for (let pkg of fontPackages) {
+  const root = "node_modules/" + pkg + "/";
+  const { family, id } = JSON.parse(read(root + "metadata.json"));
+  fontData[family] = fs
+    .readFileSync(root + "files/" + id + "-latin-400-normal.woff2")
+    .toString("base64");
+}
 const worker = bundle("geometry.js");
-const app = bundle("app.js", { WORKER_CODE: JSON.stringify(worker) });
+const app = bundle("app.js", {
+  WORKER_CODE: JSON.stringify(worker),
+  FONT_DATA: JSON.stringify(fontData),
+});
 fs.mkdirSync("Chocolate-Factory", { recursive: true });
 fs.writeFileSync(
   "Chocolate-Factory/index.html",
@@ -25,6 +39,7 @@ fs.writeFileSync(
 );
 
 const notices = [
+  ...fontPackages,
   "three",
   "manifold-3d",
   "d3-contour",

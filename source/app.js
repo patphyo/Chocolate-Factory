@@ -89,15 +89,222 @@ rotation(
   () => current().angle || 0,
   (angle) => change({ angle }),
 );
+let layers = [],
+  selected = -1,
+  revision = 0;
+const activeLayer = () => layers[selected];
+const fonts = FONT_DATA;
+const loaded = new Map();
+function registerFont(name) {
+  const opt = new Option(name, name);
+  $("typeface").add(opt);
+}
+Object.keys(fonts).sort().forEach(registerFont);
+function useFont(name) {
+  if (!loaded.has(name)) {
+    const family = "CandyFont" + loaded.size;
+    const face = new FontFace(
+      family,
+      "url(data:font/woff2;base64," + fonts[name] + ")",
+    );
+    loaded.set(
+      name,
+      face.load().then((f) => {
+        document.fonts.add(f);
+        return family;
+      }),
+    );
+  }
+  return loaded.get(name);
+}
+async function textMask(item) {
+  const name = await useFont(item.font);
+  const text = item.text.trim();
+  const canvas = document.createElement("canvas"),
+    ctx = canvas.getContext("2d");
+  ctx.font = "180px " + name + ",sans-serif";
+  const m = ctx.measureText(text);
+  const w = m.actualBoundingBoxLeft + m.actualBoundingBoxRight,
+    h = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
+  if (!(w > 0 && h > 0)) throw Error("Enter visible lettering.");
+  const ratio = Math.min(1800 / w, 600 / h);
+  canvas.width = Math.ceil(w * ratio) + 16;
+  canvas.height = Math.ceil(h * ratio) + 16;
+  ctx.scale(ratio, ratio);
+  ctx.font = "180px " + name + ",sans-serif";
+  ctx.fillText(
+    text,
+    8 / ratio + m.actualBoundingBoxLeft,
+    8 / ratio + m.actualBoundingBoxAscent,
+  );
+  const { width, height } = canvas;
+  const rgba = ctx.getImageData(0, 0, width, height).data;
+  const pixels = new Uint8Array(width * height);
+  for (let i = 0; i < pixels.length; i++) pixels[i] = rgba[4 * i + 3];
+  return { pixels, width, height };
+}
+function refreshLayers() {
+  const item = activeLayer();
+  $("uploadPane").hidden = state.design !== "Custom";
+  $("resize").hidden = !item;
+  const list = $("layerList"),
+    scroll = list.scrollTop;
+  list.replaceChildren(
+    ...layers.map((l, i) => {
+      const b = document.createElement("button");
+      b.textContent =
+        i +
+        1 +
+        "   " +
+        (l.kind === "text"
+          ? "T   " + (l.text || "New text")
+          : "SVG   " + l.name);
+      b.setAttribute("aria-pressed", i === selected);
+      b.onclick = () => {
+        selected = i;
+        state.view = "Lid";
+        show();
+      };
+      return b;
+    }),
+  );
+  list.scrollTop = scroll;
+  if (!item) return;
+  $("words").hidden = item.kind !== "text";
+  if (item.kind === "text") {
+    if ($("phrase").value !== item.text) $("phrase").value = item.text;
+    $("typeface").value = item.font;
+    useFont(item.font)
+      .then((f) => {
+        if (item === activeLayer())
+          $("phrase").style.fontFamily = f + ",sans-serif";
+      })
+      .catch(() => {});
+  }
+  syncAngle("lidTurn", true, item.angle);
+  for (const [key, id, out] of [
+    ["scale", "scale", "percent"],
+    ["x", "posX", "xLabel"],
+    ["y", "posY", "yLabel"],
+  ]) {
+    $(id).value = item[key];
+    $(out).textContent = item[key] + "%";
+  }
+}
+function repaint() {
+  state.view = "Lid";
+  generate();
+}
+function appendLayer(info) {
+  layers.push({
+    scale: layers.length ? 32 : 58,
+    x: 0,
+    y: [0, -52, 52, -82, 82][layers.length % 5],
+    angle: 0,
+    ...info,
+  });
+  selected = layers.length - 1;
+}
+function reveal() {
+  requestAnimationFrame(() => {
+    const pane = document.querySelector("aside");
+    if (pane.scrollHeight > pane.clientHeight)
+      pane.scrollTop +=
+        $("patterns").getBoundingClientRect().top -
+        pane.getBoundingClientRect().top -
+        42;
+    $("layerList").scrollTop = $("layerList").scrollHeight;
+  });
+}
+$("addText").onclick = () => {
+  appendLayer({ kind: "text", font: "Pacifico", text: "With love" });
+  repaint();
+  reveal();
+  $("phrase").focus({ preventScroll: true });
+  $("phrase").select();
+};
+$("upload").onchange = async (e) => {
+  const files = [...e.target.files];
+  e.target.value = "";
+  if (!files.length) return;
+  try {
+    const batch = await Promise.all(
+      files.map(async (f) => ({
+        kind: "svg",
+        name: f.name,
+        svg: await loadSvg(f),
+      })),
+    );
+    batch.forEach((item) => appendLayer(item));
+    repaint();
+    reveal();
+  } catch (e) {
+    error(e.message);
+  }
+};
+for (const id of ["upload", "localFont"])
+  document.querySelector("label[for=" + id + "]").onkeydown = (e) => {
+    if (["Enter", " "].includes(e.key)) {
+      e.preventDefault();
+      $(id).click();
+    }
+  };
+$("localFont").onchange = async (e) => {
+  const item = activeLayer(),
+    file = e.target.files[0];
+  e.target.value = "";
+  if (!file || !item) return;
+  try {
+    const family = "CandyFont" + loaded.size + "user" + Date.now();
+    const face = await new FontFace(family, await file.arrayBuffer()).load();
+    document.fonts.add(face);
+    let name = file.name;
+    while (loaded.has(name) || Object.hasOwn(fonts, name)) name += " (local)";
+    loaded.set(name, Promise.resolve(family));
+    registerFont(name);
+    item.font = name;
+    repaint();
+  } catch {
+    error("Unable to open this font. Try a TTF, OTF or WOFF file.");
+  }
+};
+for (const [id, key] of [
+  ["scale", "scale"],
+  ["posX", "x"],
+  ["posY", "y"],
+  ["phrase", "text"],
+  ["typeface", "font"],
+]) {
+  $(id).oninput = (e) => {
+    const l = activeLayer();
+    l[key] = ["font", "text"].includes(key) ? e.target.value : +e.target.value;
+    repaint();
+  };
+}
 rotation(
   "lidTurn",
-  () => state.angle || 0,
+  () => activeLayer().angle,
   (angle) => {
-    state.angle = angle;
-    state.view = "Lid";
-    generate();
+    activeLayer().angle = angle;
+    repaint();
   },
 );
+$("centre").onclick = () => {
+  Object.assign(activeLayer(), { x: 0, y: 0 });
+  repaint();
+};
+$("copyLayer").onclick = () => {
+  let l = activeLayer();
+  appendLayer({ ...l, x: l.x > 0 ? l.x - 22 : l.x + 22 });
+  repaint();
+  reveal();
+};
+$("deleteLayer").onclick = () => {
+  layers.splice(selected, 1);
+  selected = Math.min(selected, layers.length - 1);
+  repaint();
+};
+
 function syncAngle(id, visible, angle = 0) {
   $(id + "Row").hidden = !visible;
   $(id).value = angle;
@@ -123,7 +330,6 @@ function panel() {
   $("topping").value = r.top;
   $("candyUpload").hidden = r.top !== "SVG";
   syncAngle("capTurn", r.top === "SVG" && r.svg, r.angle);
-  syncAngle("lidTurn", state.design === "SVG" && state.svg, state.angle);
   $("candyName").textContent = r.filename || "Choose topping SVG";
   $("topSize").hidden = $("swap").hidden = r.top === "Plain";
   $("extent").value = r.percent;
@@ -295,11 +501,7 @@ function update() {
   $("cols").value = state.cols;
   $("wrapped").setAttribute("aria-pressed", state.wrapper);
   $("compact").setAttribute("aria-pressed", !state.wrapper);
-  $("uploadPane").hidden = state.design !== "SVG";
-  $("resize").hidden = !state.svg;
-  $("filename").textContent = state.fileName || "Choose SVG file";
-  $("percent").textContent = state.scale + "%";
-  $("scale").value = state.scale;
+  refreshLayers();
   $("depth").hidden = state.design === "Plain";
   $("showCaps").hidden = ["Lid", "Closed", "Piece"].includes(state.view);
   $("showCaps").innerHTML = button(
@@ -330,7 +532,12 @@ function generate() {
   slot = Math.min(slot, state.count - 1);
   const active = recipes.slice(0, state.count);
   const missing = active.findIndex((r) => r.top === "SVG" && !r.svg);
-  const waiting = state.design === "SVG" && !state.svg;
+  const job = ++revision;
+  const visible =
+    state.design === "Custom"
+      ? layers.filter((l) => l.kind === "svg" || l.text.trim())
+      : [];
+  const waiting = state.design === "Custom" && !visible.length;
   const make = {};
   const keys = active.map((r) => {
     if (r.top === "SVG" && !r.svg) r = { ...r, top: "Plain" };
@@ -339,11 +546,25 @@ function generate() {
     return key;
   });
   $("message").textContent = "Building model…";
-  timer = setTimeout(() => {
+  timer = setTimeout(async () => {
+    let artwork;
+    try {
+      artwork = await Promise.all(
+        visible.map(async (item) => ({
+          ...item,
+          svg: item.kind === "svg" ? item.svg : await textMask(item),
+        })),
+      );
+    } catch (e) {
+      if (job === revision) error(e.message);
+      return;
+    }
+    if (job !== revision) return;
     worker = new Worker(workerUrl);
     worker.onerror = (e) => error("Model could not load. " + e.message);
     worker.onmessage = ({ data: output }) => {
       worker.terminate();
+      if (job !== revision) return;
       if (output.error) return error(output.error);
       for (const [k, v] of Object.entries(output.made)) cache.set(k, v);
       output.pieces = keys.map((k) => cache.get(k));
@@ -359,7 +580,7 @@ function generate() {
       $("dimensions").textContent =
         "Box " + data.boxSize.map((x) => x.toFixed(1)).join(" × ") + " mm";
       $("message").textContent = waiting
-        ? "Choose an SVG to engrave the lid."
+        ? "Add an SVG or text to the lid."
         : "";
       if (missing >= 0)
         $("message").textContent =
@@ -370,6 +591,7 @@ function generate() {
     worker.postMessage({
       ...state,
       make,
+      layers: artwork,
       design: waiting ? "Plain" : state.design,
     });
   }, 100);
@@ -391,11 +613,14 @@ choose(
   [
     ["Hearts", "heart"],
     ["Plain", "minus"],
-    ["SVG", "file-up"],
+    ["Custom", "file-up"],
   ],
   "design",
   () => {
-    if (state.design === "SVG") state.view = "Lid";
+    if (state.design === "Custom") {
+      state.view = "Lid";
+      reveal();
+    }
     generate();
   },
 );
@@ -431,12 +656,10 @@ $("cols").onchange = (e) => {
   state.cols = Number(e.target.value);
   generate();
 };
-$("scale").oninput = (e) => {
-  state.scale = Number(e.target.value);
-  generate();
-};
 $("reset").onclick = () => {
   state = { ...defaults };
+  layers = [];
+  selected = -1;
   recipes = assortment();
   slot = 0;
   editing = false;
@@ -526,20 +749,6 @@ async function loadSvg(file) {
   }
   return { pixels, width: canvas.width, height: canvas.height };
 }
-$("upload").onchange = async (e) => {
-  const file = e.target.files[0];
-  if (!file) return;
-  e.target.value = "";
-  try {
-    state.svg = await loadSvg(file);
-    state.angle = 0;
-    state.fileName = file.name;
-    state.view = "Lid";
-    generate();
-  } catch (err) {
-    error(err.message);
-  }
-};
 function stl({ positions: p, indices: t }) {
   const raw = new Uint8Array(84 + (50 * t.length) / 3),
     dv = new DataView(raw.buffer);
@@ -656,7 +865,7 @@ $("download").onclick = () => {
 };
 $("help").onclick = () => {
   $("body").innerHTML =
-    "<h2>Print guide</h2><p>Choose 1–24 slots. Check the box and lid dimensions against your printer’s bed before slicing.</p><ul><li><b>Paper wrappers</b> use one separate liner per switch. Print the wrapper STL once for each slot.</li><li><b>Compact</b> mounts MX switches directly in the base.</li><li>Both styles need one MX switch per chocolate. Trim or fold the metal pins before fitting.</li><li>Print the box upright and the lid face down at 100% scale in millimetres. Test the fit with your filament first.</li><li>Use simple filled SVG artwork with a transparent background. The preview shows the outside of the lid. The STL includes 0.05 mm outlines and is flipped for printing. Check small details and use the slicer paint tool for colour.</li><li>Choose Chocolates to edit each slot. Custom SVG toppings are raised 0.6 mm. Use bold filled paths. Change filament above 10 mm. The ZIP groups matching shapes and lists quantities and slots in Print notes.</li></ul>";
+    "<h2>Print guide</h2><p>Choose 1–24 slots. Check the box and lid dimensions against your printer’s bed before slicing.</p><ul><li><b>Paper wrappers</b> use one separate liner per switch. Print the wrapper STL once for each slot.</li><li><b>Compact</b> mounts MX switches directly in the base.</li><li>Both styles need one MX switch per chocolate. Trim or fold the metal pins before fitting.</li><li>Print the box upright and the lid face down at 100% scale in millimetres. Test the fit with your filament first.</li><li>Choose Custom to add SVGs and text. Position each layer independently. Overlapping areas merge. Use simple filled SVG artwork with a transparent background. The preview shows the outside of the lid. The STL includes 0.05 mm outlines and is flipped for printing. Check small details and use the slicer paint tool for colour.</li><li>Choose Chocolates to edit each slot. Custom SVG toppings are raised 0.6 mm. Use bold filled paths. Change filament above 10 mm. The ZIP groups matching shapes and lists quantities and slots in Print notes.</li></ul>";
   dialog.showModal();
 };
 generate();
